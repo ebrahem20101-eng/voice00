@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>نظام التصويت الرقمي - مدرسة الوليد بن عمارة</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;900&display=swap');
+    body { font-family: 'Tajawal', sans-serif; background: #020617; color: #f8fafc; overflow-x: hidden; }
+    .glass { background: rgba(30, 41, 59, 0.6); backdrop-filter: blur(15px); border-radius: 24px; border: 1px solid rgba(255,255,255,0.08); }
+    input[type="range"] { height: 12px; border-radius: 10px; background: #1e293b; accent-color: #fbbf24; cursor: pointer; }
+    .btn-action { transition: all 0.2s ease; cursor: pointer; }
+    .btn-action:active { transform: scale(0.95); }
+  </style>
+</head>
+<body class="antialiased select-none">
+
+<div id="app" class="min-h-screen flex flex-col">
+  
+  <!-- القائمة الرئيسية -->
+  <div id="mainMenu" class="flex-1 flex flex-col items-center justify-center p-4">
+    <div class="glass p-8 md:p-16 w-full max-w-4xl text-center border-t-8 border-indigo-600 shadow-2xl">
+      <h1 class="text-4xl md:text-5xl font-black text-white mb-4">نظام التصويت الرقمي</h1>
+      <p class="text-indigo-300 text-lg md:text-xl mb-12 font-bold">مدرسة الوليد بن عمارة | إشراف أ. إبراهيم البركاتي</p>
+      
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
+        <button onclick="showLogin('admin')" class="btn-action bg-indigo-600 p-6 rounded-3xl font-bold flex flex-col items-center gap-3 shadow-xl">
+          <i data-lucide="shield-check"></i> <span>الإدارة</span>
+        </button>
+        <button onclick="showLogin('judge')" class="btn-action bg-amber-500 p-6 rounded-3xl font-bold flex flex-col items-center gap-3 shadow-xl">
+          <i data-lucide="award"></i> <span>الحكام</span>
+        </button>
+        <button onclick="switchView('publicView')" class="btn-action bg-emerald-600 p-6 rounded-3xl font-bold flex flex-col items-center gap-3 shadow-xl">
+          <i data-lucide="users"></i> <span>الجمهور</span>
+        </button>
+        <button onclick="openStats()" class="btn-action bg-rose-600 p-6 rounded-3xl font-bold flex flex-col items-center gap-3 shadow-xl">
+          <i data-lucide="monitor"></i> <span>النتائج</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- تسجيل الدخول -->
+  <div id="loginModal" class="hidden fixed inset-0 bg-black/95 flex items-center justify-center p-4 z-[200]">
+    <div class="glass p-10 w-full max-w-sm">
+      <h3 id="loginTitle" class="text-2xl font-bold mb-8 text-center text-white">دخول النظام</h3>
+      <input type="password" id="passInput" inputmode="numeric" placeholder="••••" class="w-full p-4 bg-slate-900 border-none rounded-2xl mb-8 text-center text-4xl outline-none ring-2 ring-indigo-500 text-white">
+      <button onclick="attemptLogin()" class="w-full bg-indigo-600 py-5 rounded-2xl font-bold text-xl shadow-lg">تأكيد</button>
+      <button onclick="closeLogin()" class="w-full mt-4 text-slate-400 font-bold">إلغاء</button>
+    </div>
+  </div>
+
+  <!-- لوحة الإدارة -->
+  <div id="adminView" class="hidden p-6 max-w-6xl mx-auto w-full">
+     <div class="flex justify-between items-center mb-10">
+        <h2 class="text-3xl font-bold text-white">لوحة التحكم</h2>
+        <button onclick="switchView('mainMenu')" class="bg-rose-600/20 text-rose-400 px-6 py-2 rounded-xl font-bold">خروج</button>
+     </div>
+     <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div class="glass p-8">
+           <h3 class="font-bold mb-6 text-indigo-400">إضافة طالب</h3>
+           <input type="text" id="newPName" placeholder="اسم الطالب" class="w-full p-4 bg-slate-800 rounded-xl mb-4 outline-none text-white">
+           <input type="file" id="newPImg" accept="image/*" class="w-full text-xs text-slate-400 mb-8">
+           <button onclick="addParticipant()" class="w-full bg-indigo-600 py-4 rounded-xl font-bold mb-8">حفظ الطالب</button>
+           
+           <div class="border-t border-slate-700 pt-8">
+              <h4 class="text-sm font-bold text-amber-500 mb-4">أكواد دخول الحكام</h4>
+              <button onclick="generateJudgeCode()" class="w-full border-2 border-amber-500 text-amber-500 hover:bg-amber-500 hover:text-white py-3 rounded-xl font-bold transition">
+                + إنشاء كود جديد
+              </button>
+              <div id="judgeCodesList" class="mt-4 flex flex-wrap gap-2"></div>
+           </div>
+        </div>
+        <div id="adminList" class="lg:col-span-2 space-y-4 max-h-[70vh] overflow-y-auto pr-2"></div>
+     </div>
+  </div>
+
+  <!-- بوابة التصويت -->
+  <div id="votingView" class="hidden p-6 max-w-6xl mx-auto w-full">
+     <div class="flex justify-between items-center mb-10">
+        <h2 id="votingTitle" class="text-2xl font-bold"></h2>
+        <button onclick="switchView('mainMenu')" class="bg-slate-800 px-6 py-2 rounded-xl font-bold">رجوع</button>
+     </div>
+     <div id="participantsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+     <div id="noActiveAlert" class="hidden glass p-12 text-center">
+        <i data-lucide="clock" class="w-16 h-16 mx-auto text-amber-500 mb-4"></i>
+        <h3 class="text-2xl font-bold">بانتظار المتسابق القادم...</h3>
+     </div>
+  </div>
+
+  <!-- شاشة النتائج -->
+  <div id="statsView" class="hidden fixed inset-0 z-[100] flex flex-col p-6 overflow-hidden">
+    <div class="flex justify-between items-center mb-4">
+      <h2 class="text-3xl md:text-5xl font-black text-white italic tracking-tighter">لوحة النتائج المباشرة</h2>
+      <button onclick="switchView('mainMenu')" class="bg-white/10 px-8 py-3 rounded-full font-bold border border-white/20">إغلاق</button>
+    </div>
+    <div class="flex-[2] glass p-6 mb-6">
+       <canvas id="resultsChart"></canvas>
+    </div>
+    <div id="leaderboardGrid" class="flex-1 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 overflow-y-auto"></div>
+  </div>
+
+</div>
+
+<script>
+  let participants = [];
+  let judgeCodes = [];
+  let currentMode = ''; 
+  let myChart = null;
+  const ADMIN_PASS = '1234';
+  const vibrantColors = ['#6366f1', '#f59e0b', '#10b981', '#ef4444', '#ec4899', '#8b5cf6', '#06b6d4', '#f97316'];
+
+  function showLogin(type) {
+    window.loginTypeScope = type;
+    document.getElementById('loginTitle').innerText = (type === 'admin') ? 'دخول المشرف' : 'دخول المحكم';
+    document.getElementById('loginModal').classList.remove('hidden');
+  }
+
+  function closeLogin() { document.getElementById('loginModal').classList.add('hidden'); document.getElementById('passInput').value = ''; }
+
+  function attemptLogin() {
+    const val = document.getElementById('passInput').value;
+    const type = window.loginTypeScope;
+    if(type === 'admin') {
+      if(val === ADMIN_PASS) { switchView('adminView'); closeLogin(); } else alert('رمز الإدارة خطأ');
+    } else {
+      if(judgeCodes.includes(val)) { 
+        currentMode = 'judgeScores';
+        document.getElementById('votingTitle').innerText = 'تحكيم الخبراء (70%)';
+        document.getElementById('votingTitle').className = 'text-3xl font-bold text-amber-500';
+        switchView('votingView'); closeLogin(); 
+      } else alert('كود الحاكم غير صحيح أو لم يتم إنشاؤه');
+    }
+  }
+
+  async function addParticipant() {
+    const name = document.getElementById('newPName').value;
+    const imgFile = document.getElementById('newPImg').files[0];
+    if(!name) return;
+    let imgData = 'https://via.placeholder.com/150/1e293b/fff?text=Student';
+    if(imgFile) {
+      imgData = await new Promise(r => {
+        const reader = new FileReader();
+        reader.onload = e => r(e.target.result);
+        reader.readAsDataURL(imgFile);
+      });
+    }
+    participants.push({
+      id: Date.now(), name, image: imgData, isVisible: false,
+      judgeScores: { eloquence: 0, clarity: 0, voice: 0, imitation: 0 },
+      publicScoresSum: { eloquence: 0, clarity: 0, voice: 0, imitation: 0 },
+      votersCount: 0
+    });
+    updateUI();
+    document.getElementById('newPName').value = '';
+    document.getElementById('newPImg').value = '';
+  }
+
+  function generateJudgeCode() {
+    const newCode = Math.floor(1000 + Math.random() * 9000).toString();
+    judgeCodes.push(newCode);
+    console.log("تم توليد كود جديد:", newCode); // للتأكد في المتصفح
+    updateUI();
+  }
+
+  function toggleVisibility(id) {
+    const p = participants.find(x => x.id === id);
+    p.isVisible = !p.isVisible;
+    updateUI();
+  }
+
+  function calculateScore(p) {
+    const jAvg = (p.judgeScores.eloquence + p.judgeScores.clarity + p.judgeScores.voice + p.judgeScores.imitation) / 4;
+    const pAvg = p.votersCount === 0 ? 0 : (p.publicScoresSum.eloquence + p.publicScoresSum.clarity + p.publicScoresSum.voice + p.publicScoresSum.imitation) / (4 * p.votersCount);
+    return (jAvg * 0.7) + (pAvg * 0.3);
+  }
+
+  function updateUI() {
+    // تحديث قائمة الأكواد
+    const codesDiv = document.getElementById('judgeCodesList');
+    codesDiv.innerHTML = judgeCodes.map(c => `<span class="bg-amber-500 text-black px-3 py-1 rounded-lg font-bold text-sm ring-2 ring-white/20">${c}</span>`).join('');
+
+    // تحديث قائمة الإدارة
+    document.getElementById('adminList').innerHTML = participants.map(p => `
+      <div class="flex items-center gap-4 p-4 glass ${p.isVisible?'border-emerald-500 bg-emerald-500/10':'bg-white/5 border-none'}">
+        <img src="${p.image}" class="w-12 h-12 rounded-full object-cover border">
+        <div class="flex-1 font-bold text-white">${p.name}</div>
+        <button onclick="toggleVisibility(${p.id})" class="${p.isVisible?'bg-amber-600':'bg-emerald-600'} px-4 py-2 rounded-xl text-xs font-bold transition">
+          ${p.isVisible?'تعطيل من الجمهور':'تفعيل للجمهور'}
+        </button>
+        <button onclick="deleteP(${p.id})" class="text-rose-500 p-2"><i data-lucide="trash-2"></i></button>
+      </div>
+    `).join('');
+
+    // تحديث واجهة التصويت
+    const list = (currentMode === 'judgeScores') ? participants : participants.filter(p => p.isVisible);
+    const grid = document.getElementById('participantsGrid');
+    const alertBox = document.getElementById('noActiveAlert');
+
+    if(list.length === 0 && currentMode === 'publicScores') {
+       grid.innerHTML = ''; alertBox.classList.remove('hidden');
+    } else {
+       alertBox.classList.add('hidden');
+       grid.innerHTML = list.map(p => {
+          const hasVoted = localStorage.getItem('voted_v15_'+p.id);
+          return `
+          <div class="glass p-6 text-center border-t-4 ${hasVoted?'border-slate-600 opacity-60':'border-emerald-500'}">
+            <img src="${p.image}" class="w-20 h-20 rounded-full mx-auto mb-4 object-cover border-2 border-white/10">
+            <h4 class="text-lg font-bold mb-4 text-white">${p.name}</h4>
+            ${(hasVoted && currentMode !== 'judgeScores') ? '<div class="text-emerald-400 font-bold">تم حفظ التقييم ✓</div>' : `
+            <div class="space-y-4">
+              ${['eloquence','clarity','voice','imitation'].map(f => `
+                <div class="text-right">
+                  <div class="flex justify-between text-[10px] text-slate-400 mb-1 font-bold uppercase">
+                    <span>${f==='eloquence'?'الفصاحة':f==='clarity'?'الوضوح':f==='voice'?'الصوت':'المحاكاة'}</span>
+                    <span class="text-emerald-500" id="val-${p.id}-${f}">${currentMode==='judgeScores'?p.judgeScores[f]:'0'}/10</span>
+                  </div>
+                  <input type="range" min="0" max="10" value="${currentMode==='judgeScores'?p.judgeScores[f]:'0'}" 
+                    oninput="updateDisplayVal(${p.id}, '${f}', this.value)" 
+                    id="input-${p.id}-${f}" class="w-full">
+                </div>
+              `).join('')}
+              <button onclick="submitScore(${p.id})" class="w-full ${currentMode==='judgeScores'?'bg-amber-600':'bg-emerald-600'} py-3 rounded-xl font-bold mt-4 shadow-lg">
+                ${currentMode==='judgeScores'?'تحديث التقييم':'إرسال التقييم'}
+              </button>
+            </div>`}
+          </div>`;
+       }).join('');
+    }
+
+    // لوحة الصدارة
+    const sorted = [...participants].sort((a, b) => calculateScore(b) - calculateScore(a));
+    document.getElementById('leaderboardGrid').innerHTML = sorted.map((p, idx) => `
+      <div class="p-4 rounded-3xl bg-white/5 flex items-center gap-4 border-b-4" style="border-color: ${vibrantColors[idx % vibrantColors.length]}">
+        <div class="text-3xl font-black text-white/10">${idx+1}</div>
+        <img src="${p.image}" class="w-12 h-12 rounded-full object-cover">
+        <div class="flex-1">
+          <div class="text-sm font-black text-white truncate w-32">${p.name}</div>
+          <div class="text-[10px] text-slate-500">${p.votersCount} مصوت</div>
+        </div>
+        <div class="text-2xl font-black text-yellow-400">${calculateScore(p).toFixed(1)}</div>
+      </div>
+    `).join('');
+
+    lucide.createIcons();
+    if(myChart) updateChart();
+  }
+
+  function updateDisplayVal(pid, field, val) {
+    document.getElementById(`val-${pid}-${field}`).innerText = val + '/10';
+    if(currentMode === 'judgeScores') {
+        const p = participants.find(x => x.id === pid);
+        p.judgeScores[field] = parseInt(val);
+        updateChart();
+    }
+  }
+
+  function submitScore(id) {
+    const p = participants.find(x => x.id === id);
+    if(currentMode === 'judgeScores') {
+        updateUI();
+        alert('تم تحديث تقييم الحكم بنجاح');
+    } else {
+        p.publicScoresSum.eloquence += parseInt(document.getElementById(`input-${id}-eloquence`).value);
+        p.publicScoresSum.clarity += parseInt(document.getElementById(`input-${id}-clarity`).value);
+        p.publicScoresSum.voice += parseInt(document.getElementById(`input-${id}-voice`).value);
+        p.publicScoresSum.imitation += parseInt(document.getElementById(`input-${id}-imitation`).value);
+        p.votersCount += 1;
+        localStorage.setItem('voted_v15_'+id, 'true');
+        updateUI();
+    }
+  }
+
+  function switchView(vid) {
+    ['mainMenu', 'adminView', 'votingView', 'statsView'].forEach(v => document.getElementById(v).classList.add('hidden'));
+    if(vid === 'publicView') {
+       currentMode = 'publicScores';
+       document.getElementById('votingTitle').innerText = 'تصويت الجمهور';
+       document.getElementById('votingTitle').className = 'text-2xl font-bold text-emerald-500';
+       document.getElementById('votingView').classList.remove('hidden');
+    } else {
+       document.getElementById(vid).classList.remove('hidden');
+    }
+    if(vid === 'statsView') setTimeout(initChart, 300);
+    updateUI();
+  }
+
+  function openStats() { switchView('statsView'); }
+
+  function initChart() {
+    const ctx = document.getElementById('resultsChart').getContext('2d');
+    if(myChart) myChart.destroy();
+    myChart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: participants.map(p => p.name),
+        datasets: [{
+          data: participants.map(p => calculateScore(p)),
+          backgroundColor: participants.map((_, i) => vibrantColors[i % vibrantColors.length]),
+          borderRadius: 20, barThickness: 'flex', maxBarThickness: 150
+        }]
+      },
+      options: { 
+        responsive: true, maintainAspectRatio: false, 
+        plugins: { legend: { display: false } }, 
+        scales: { 
+          y: { beginAtZero: true, max: 10, ticks: { color: '#94a3b8' } },
+          x: { ticks: { color: '#ffffff', font: { size: 16, weight: 'bold' } } }
+        } 
+      }
+    });
+  }
+
+  function updateChart() {
+    if(!myChart) return;
+    myChart.data.labels = participants.map(p => p.name);
+    myChart.data.datasets[0].data = participants.map(p => calculateScore(p));
+    myChart.update();
+  }
+
+  function deleteP(id) { if(confirm('هل تريد حذف المتسابق؟')) { participants = participants.filter(p => p.id !== id); updateUI(); } }
+  
+  lucide.createIcons();
+</script>
+</body>
+</html>
